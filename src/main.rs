@@ -1,18 +1,18 @@
 //! # Bitcoin Taproot Futures Contract
 //!
-//! Trustless speculation on BIP 444 UASF activation. BIP 444 makes OP_IF/OP_NOTIF
+//! Trustless speculation on BIP 110 activation. BIP 110 makes OP_IF/OP_NOTIF
 //! consensus-invalid in Taproot scripts.
 //!
 //! ## Spending paths (all demonstrated):
 //! - **Leaf 3**: Simple 2-of-2 multisig - **Refresh transaction path**
-//!   - Bypasses BIP 444 grandfather clause (UTXOs before activation exempt)
-//!   - Creates fresh UTXO subject to BIP 444 rules after activation
-//! - **Leaf 1 Path B**: NO_ALT + after(100) - Contains OP_IF, invalid if BIP 444 activates
-//! - **Leaf 2**: YES + after(200) - No OP_IF, remains valid regardless of BIP 444
+//!   - Bypasses BIP 110 grandfather clause (UTXOs before activation exempt)
+//!   - Creates fresh UTXO subject to BIP 110 rules after activation
+//! - **Leaf 1 Path B**: NO_ALT + after(100) - Contains OP_IF, invalid if BIP 110 activates
+//! - **Leaf 2**: YES + after(200) - No OP_IF, remains valid regardless of BIP 110
 //!
 //! ## Settlement Logic:
-//! - **If BIP 444 activates**: Leaf 1 becomes unspendable → YES wins via Leaf 2
-//! - **If BIP 444 fails**: NO spends via Leaf 1 before YES timelock
+//! - **If BIP 110 activates**: Leaf 1 becomes unspendable → YES wins via Leaf 2
+//! - **If BIP 110 fails**: NO spends via Leaf 1 before YES timelock
 //! - **Refresh transaction**: Both parties use Leaf 3 to create fresh UTXO (avoids grandfather exemption)
 //!
 //! Uses NUMS point internal key to enforce script-path spending only.
@@ -132,14 +132,14 @@ impl Party {
     }
 }
 
-/// Taproot contract with three leaves for BIP 444 futures speculation
+/// Taproot contract with three leaves for BIP 110 futures speculation
 ///
-/// - **Leaf 1**: `or(and(YES,NO), and(NO_ALT,after(100)))` - Contains OP_IF, invalid if BIP 444 activates
-/// - **Leaf 2**: `and(YES,after(200))` - No OP_IF, YES fallback if BIP 444 activates
+/// - **Leaf 1**: `or(and(YES,NO), and(NO_ALT,after(100)))` - Contains OP_IF, invalid if BIP 110 activates
+/// - **Leaf 2**: `and(YES,after(200))` - No OP_IF, YES fallback if BIP 110 activates
 /// - **Leaf 3**: `and(YES,NO)` - Simple 2-of-2 for "refresh" transaction (avoids grandfather clause)
 ///
-/// Leaf 3 is critical: BIP 444's grandfather clause exempts UTXOs created before activation.
-/// The 2-of-2 multisig allows cooperative refresh after BIP 444 activates, creating a fresh
+/// Leaf 3 is critical: BIP 110's grandfather clause exempts UTXOs created before activation.
+/// The 2-of-2 multisig allows cooperative refresh after BIP 110 activates, creating a fresh
 /// UTXO subject to the new consensus rules.
 #[allow(dead_code)]
 struct Contract {
@@ -261,23 +261,23 @@ impl SigningWallets {
 impl Contract {
     /// Creates Taproot contract with three leaves and NUMS internal key
     ///
-    /// BIP 444 futures contract with refresh capability:
-    /// - **Leaf 1**: Contains OR (compiles to OP_IF), becomes invalid if BIP 444 activates
+    /// BIP 110 futures contract with refresh capability:
+    /// - **Leaf 1**: Contains OR (compiles to OP_IF), becomes invalid if BIP 110 activates
     /// - **Leaf 2**: Simple AND, no conditionals, remains valid (YES fallback)
     /// - **Leaf 3**: Simple 2-of-2 AND, enables "refresh" transaction to bypass grandfather clause
     ///
-    /// Leaf 3 is essential for BIP 444's grandfather clause: UTXOs existing before activation
+    /// Leaf 3 is essential for BIP 110's grandfather clause: UTXOs existing before activation
     /// are exempt from new rules. The cooperative 2-of-2 allows parties to refresh the UTXO
-    /// after activation, creating a fresh UTXO subject to BIP 444 consensus rules.
+    /// after activation, creating a fresh UTXO subject to BIP 110 consensus rules.
     fn new(yes_pk: XOnlyPublicKey, no_pk: XOnlyPublicKey, no_alt_pk: XOnlyPublicKey) -> Result<Self, Box<dyn std::error::Error>> {
         let secp = Secp256k1::new();
 
-        // Leaf 1: OR compiles to OP_IF/OP_NOTIF (becomes invalid under BIP 444)
+        // Leaf 1: OR compiles to OP_IF/OP_NOTIF (becomes invalid under BIP 110)
         let leaf1_policy_str = format!(
             "or(and(pk({}),pk({})),and(pk({}),after({})))",
             yes_pk, no_pk, no_alt_pk, NO_SPEND_HEIGHT
         );
-        // Leaf 2: No conditional opcodes (remains valid under BIP 444)
+        // Leaf 2: No conditional opcodes (remains valid under BIP 110)
         let leaf2_policy_str = format!("and(pk({}),after({}))", yes_pk, YES_SPEND_HEIGHT);
         // Leaf 3: Simple 2-of-2 multisig, no timelock (cooperative exit path)
         let leaf3_policy_str = format!("and(pk({}),pk({}))", yes_pk, no_pk);
@@ -399,15 +399,15 @@ fn get_current_block_height() -> Result<u32, Box<dyn std::error::Error>> {
 
 
 // ═══════════════════════════════════════════════════════════════
-// MAIN - BIP 444 UASF Futures Contract Demonstration
+// MAIN - BIP 110 Futures Contract Demonstration
 // ═══════════════════════════════════════════════════════════════
-// Demonstrates trustless speculation on BIP 444 activation.
-// If BIP 444 activates: Leaf 1 (with OP_IF) becomes invalid → YES wins
-// If BIP 444 fails: NO spends via Leaf 1 before YES timelock
+// Demonstrates trustless speculation on BIP 110 activation.
+// If BIP 110 activates: Leaf 1 (with OP_IF) becomes invalid → YES wins
+// If BIP 110 fails: NO spends via Leaf 1 before YES timelock
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("\n╔════════════════════════════════════════════════════╗");
-    println!("║   BIP 444 UASF Futures Contract (Signet Demo)     ║");
+    println!("║   BIP 110 Futures Contract (Signet Demo)     ║");
     println!("╚════════════════════════════════════════════════════╝\n");
 
     // ═══ STEP 1: CREATE WALLETS ═══
@@ -421,7 +421,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // ═══ STEP 2: CREATE CONTRACT ═══
     // Creates 3-leaf Taproot tree:
-    // - Leaf 1 (depth 2): OR structure with OP_IF (invalid if BIP 444 activates)
+    // - Leaf 1 (depth 2): OR structure with OP_IF (invalid if BIP 110 activates)
     // - Leaf 2 (depth 2): YES timelock fallback
     // - Leaf 3 (depth 1): Cooperative 2-of-2 exit (most efficient path)
     println!("\nStep 2: Creating taproot contract...");
@@ -564,13 +564,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     thread::sleep(Duration::from_secs(10));
 
     // ═══ STEP 5: REFRESH TRANSACTION (Leaf 3 - Simple 2-of-2) ═══
-    // Demonstrates "refresh" transaction to bypass BIP 444 grandfather clause
-    // BIP 444 exempts UTXOs created before activation. This cooperative 2-of-2 spend
-    // creates a fresh UTXO that WILL be subject to BIP 444 rules if activated.
+    // Demonstrates "refresh" transaction to bypass BIP 110 grandfather clause
+    // BIP 110 exempts UTXOs created before activation. This cooperative 2-of-2 spend
+    // creates a fresh UTXO that WILL be subject to BIP 110 rules if activated.
     // Uses Leaf 3: simple and(YES,NO) with no conditionals (most efficient path)
     println!("\nStep 5: Refresh transaction (Leaf 3 - bypasses grandfather clause)...");
     println!("└─ Using: Leaf 3 (Simple 2-of-2, no OP_IF, no timelock)");
-    println!("└─ Purpose: Create fresh UTXO subject to BIP 444 rules");
+    println!("└─ Purpose: Create fresh UTXO subject to BIP 110 rules");
 
     let utxo_value = output_amount;
     let vout = 0u32;
@@ -734,7 +734,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // ═══ SPEND FROM LEAF 1 PATH B (NO TIMELOCK) ═══
     println!("\n--- Spending from Leaf 1, Path B: NO + Timelock ---");
     println!("Policy: and(pk(NO_ALT), after({}))", NO_SPEND_HEIGHT);
-    println!("Contains OP_IF - will be invalid if BIP 444 activates");
+    println!("Contains OP_IF - will be invalid if BIP 110 activates");
     println!("└─ Using: NO-only Signing Wallet");
 
     let mut no_timelock_tx = Transaction {
@@ -899,7 +899,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // ═══ SPEND FROM LEAF 2 (YES TIMELOCK) ═══
     println!("\n--- Spending from Leaf 2: YES + Timelock ---");
     println!("Policy: and(pk(YES), after({}))", YES_SPEND_HEIGHT);
-    println!("No OP_IF - remains valid regardless of BIP 444");
+    println!("No OP_IF - remains valid regardless of BIP 110");
     println!("└─ Using: YES-only Signing Wallet");
 
     let mut yes_timelock_tx = Transaction {
@@ -966,13 +966,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     println!("\n═══ LEAF 3: REFRESH TRANSACTION (no OP_IF) ═══");
     println!("  TXID: {}", self_send_txid);
-    println!("  Purpose: Bypass BIP 444 grandfather clause");
-    println!("  Creates fresh UTXO subject to BIP 444 rules");
-    println!("  Simple 2-of-2, remains valid regardless of BIP 444");
+    println!("  Purpose: Bypass BIP 110 grandfather clause");
+    println!("  Creates fresh UTXO subject to BIP 110 rules");
+    println!("  Simple 2-of-2, remains valid regardless of BIP 110");
 
     println!("\n═══ LEAF 1 PATH B: NO TIMELOCK (contains OP_IF) ═══");
     println!("  Funding: {}", funding_txid2);
-    println!("  Contains OP_IF - INVALID if BIP 444 activates");
+    println!("  Contains OP_IF - INVALID if BIP 110 activates");
     println!("  Status: {}", if current_height >= NO_SPEND_HEIGHT {
         "Broadcast successful"
     } else {
@@ -981,7 +981,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     println!("\n═══ LEAF 2: YES TIMELOCK (no OP_IF) ═══");
     println!("  Funding: {}", funding_txid3);
-    println!("  No OP_IF - remains valid regardless of BIP 444");
+    println!("  No OP_IF - remains valid regardless of BIP 110");
     println!("  Status: {}", if current_height2 >= YES_SPEND_HEIGHT {
         "Broadcast successful"
     } else {
@@ -993,7 +993,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         current_height2, NO_SPEND_HEIGHT, YES_SPEND_HEIGHT);
     println!("\n═══ ALL THREE SPENDING PATHS DEMONSTRATED ═══");
     println!("✓ Leaf 3: Refresh transaction (bypasses grandfather clause)");
-    println!("✓ Leaf 1 Path B: NO + timelock (contains OP_IF, invalid if BIP 444 activates)");
+    println!("✓ Leaf 1 Path B: NO + timelock (contains OP_IF, invalid if BIP 110 activates)");
     println!("✓ Leaf 2: YES + timelock (no OP_IF, always valid)");
 
     Ok(())
